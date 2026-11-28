@@ -39,6 +39,71 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     return typeof google !== 'undefined' && google.script && google.script.run;
   }
 
+  const PIN_STORAGE_KEY = 'money_tracker_access_pin';
+
+  function getSavedPin() {
+    try {
+      return localStorage.getItem(PIN_STORAGE_KEY) || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function showPinLock(errMsg = '') {
+    const overlay = document.getElementById('pin-lock-overlay');
+    if (!overlay) return;
+    overlay.style.display = 'flex';
+    document.getElementById('pin-error-msg').innerText = errMsg;
+    const inp = document.getElementById('pin-unlock-input');
+    inp.value = '';
+    setTimeout(() => inp.focus(), 100);
+  }
+
+  function hidePinLock() {
+    const overlay = document.getElementById('pin-lock-overlay');
+    if (overlay) overlay.style.display = 'none';
+  }
+
+  function submitPinUnlock(event) {
+    if (event) event.preventDefault();
+    const inp = document.getElementById('pin-unlock-input');
+    const pinVal = String(inp.value || '').trim();
+    if (pinVal.length < 4) return;
+
+    const btn = document.getElementById('pin-submit-btn');
+    const errEl = document.getElementById('pin-error-msg');
+    errEl.innerText = 'กำลังตรวจสอบรหัส...';
+    btn.disabled = true;
+
+    fetch(GAS_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'verifyPin', pin: pinVal })
+    })
+      .then(r => r.json())
+      .then(res => {
+        btn.disabled = false;
+        if (res && res.success) {
+          try { localStorage.setItem(PIN_STORAGE_KEY, pinVal); } catch (e) {}
+          hidePinLock();
+          showToast("ปลดล็อกสำเร็จ! ระบบจำรหัสไว้ในเครื่องนี้แล้ว");
+          loadInitialDataWithCache('main');
+          setTimeout(() => {
+            loadInitialDataWithCache('kept');
+            loadInitialDataWithCache('kplus');
+          }, 800);
+        } else {
+          errEl.innerText = 'รหัส PIN ไม่ถูกต้อง กรุณาลองอีกครั้ง';
+          inp.value = '';
+          inp.focus();
+        }
+      })
+      .catch(() => {
+        btn.disabled = false;
+        errEl.innerText = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่';
+      });
+  }
+
   // Unified API Caller (Works on both GitHub Pages via fetch and inside GAS via google.script.run)
   function callBackend(action, payload, onSuccess, onFailure) {
     const errHandler = onFailure || onError;
@@ -51,13 +116,25 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
       if (action === 'saveSettings') return runner.saveSettings(payload.startDate, payload.endDate);
       if (action === 'analyzeSlipWithGemini') return runner.analyzeSlipWithGemini(payload.base64Data, payload.mimeType);
     } else {
+      const savedPin = getSavedPin();
+      if (!savedPin) {
+        showPinLock();
+        return;
+      }
       fetch(GAS_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: action, ...payload })
+        body: JSON.stringify({ action: action, pin: savedPin, ...payload })
       })
         .then(res => res.json())
-        .then(data => onSuccess(data))
+        .then(data => {
+          if (data && data.unauthorized) {
+            try { localStorage.removeItem(PIN_STORAGE_KEY); } catch (e) {}
+            showPinLock('กรุณาใส่รหัส PIN 6 หลัก');
+            return;
+          }
+          onSuccess(data);
+        })
         .catch(err => errHandler(err));
     }
   }
@@ -210,6 +287,10 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
   document.addEventListener("DOMContentLoaded", () => {
     document.getElementById('date').value = getTodayLocalStr();
     hideFullLoader();
+    if (!isGasEnvironment() && !getSavedPin()) {
+      showPinLock();
+      return;
+    }
     loadInitialDataWithCache('main');
     // Preload Kept and K PLUS silently in the background so switching accounts is 0ms instant
     setTimeout(() => {
