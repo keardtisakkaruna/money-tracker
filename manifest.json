@@ -1,0 +1,23 @@
+{
+  "name": "รายรับรายจ่าย",
+  "short_name": "รายรับรายจ่าย",
+  "description": "ระบบบันทึกรายรับ-รายจ่าย (บัญชีหลัก, Kept, K PLUS)",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f0f7ff",
+  "theme_color": "#f0f7ff",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
