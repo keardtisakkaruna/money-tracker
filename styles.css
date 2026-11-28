@@ -86,14 +86,32 @@
     outline-offset: 2px;
   }
 
+  html {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    overscroll-behavior-x: none;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     background-color: var(--bg-color);
     color: var(--text-main);
+    width: 100%;
+    max-width: 100%;
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     justify-content: center;
     overflow-x: hidden;
+    overscroll-behavior-x: none;
+    position: relative;
     line-height: 1.5;
+    touch-action: pan-y;
+  }
+
+  body.modal-open {
+    overflow: hidden;
   }
 
   h1, h2, h3, h4 {
@@ -103,10 +121,13 @@
   .app-container {
     width: 100%;
     max-width: 480px;
+    margin: 0 auto;
     min-height: 100vh;
-    padding: 20px 20px 104px 20px;
-    scroll-padding-bottom: 104px;
+    min-height: 100dvh;
+    padding: 16px 16px calc(104px + env(safe-area-inset-bottom, 0px)) 16px;
+    scroll-padding-bottom: 112px;
     position: relative;
+    overflow-x: hidden;
     background-image: radial-gradient(var(--card-border) 1.5px, transparent 1.5px);
     background-size: 20px 20px;
   }
@@ -145,7 +166,7 @@
   }
 
   .acc-btn:active {
-    transform: scale(0.97);
+    opacity: 0.85;
   }
 
   .acc-btn.active {
@@ -247,7 +268,7 @@
   }
 
   .quick-adjust-btn:active {
-    transform: scale(0.97);
+    opacity: 0.85;
   }
 
   .summary-row {
@@ -332,7 +353,7 @@
     touch-action: manipulation;
   }
 
-  .btn-action:active { transform: scale(0.96); opacity: 0.92; }
+  .btn-action:active { opacity: 0.88; }
 
   .btn-action.primary {
     background-color: var(--primary);
@@ -365,7 +386,7 @@
     touch-action: manipulation;
   }
 
-  .ai-banner:active { transform: scale(0.98); }
+  .ai-banner:active { opacity: 0.9; }
 
   .ai-icon {
     font-size: 26px;
@@ -635,7 +656,7 @@
   }
 
   .calc-chip-btn:active {
-    transform: scale(0.96);
+    opacity: 0.85;
   }
 
   /* Adjust Balance Preview Box */
@@ -739,15 +760,16 @@
   .bottom-nav {
     position: fixed;
     bottom: 0;
-    left: 50%;
-    transform: translateX(-50%);
+    left: 0;
+    right: 0;
+    margin: 0 auto;
     width: 100%;
     max-width: 480px;
     background: var(--card-bg);
     backdrop-filter: blur(10px);
     display: flex;
     justify-content: space-around;
-    padding: 8px 12px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) 12px;
     box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08);
     z-index: 100;
     border-top-left-radius: 20px;
@@ -824,47 +846,63 @@
   /* Toast Notification */
   .toast {
     position: fixed;
-    bottom: 84px;
-    left: 50%;
-    transform: translateX(-50%) translateY(100px);
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    left: 16px;
+    right: 16px;
+    max-width: 420px;
+    margin: 0 auto;
+    text-align: center;
+    transform: translateY(20px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
     background: var(--text-main);
     color: var(--bg-color);
-    padding: 12px 22px;
+    padding: 12px 20px;
     border-radius: var(--radius-full);
     font-size: 14px;
     font-weight: 700;
     box-shadow: var(--shadow-lg);
     z-index: 2000;
-    transition: transform 0.25s ease;
-    white-space: nowrap;
+    transition: transform 0.22s ease, opacity 0.22s ease, visibility 0.22s ease;
+    overflow-wrap: anywhere;
   }
   
-  .toast.show { transform: translateX(-50%) translateY(0); }
-
-  /* Bill Tracker */
-  .bill-tracker {
-    display: flex;
-    gap: 10px;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    margin-bottom: 20px;
-    scrollbar-width: none;
+  .toast.show {
+    transform: translateY(0);
+    opacity: 1;
+    visibility: visible;
   }
-  .bill-tracker::-webkit-scrollbar { display: none; }
+
+  /* Bill Tracker (2-column stable grid - prevents horizontal scroll conflict on mobile) */
+  .bill-tracker {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 20px;
+  }
   
   .bill-chip {
-    flex-shrink: 0;
+    min-width: 0;
     min-height: 44px;
-    padding: 8px 14px;
+    padding: 8px 10px;
     border-radius: var(--radius-md);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 700;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     border: 1px solid var(--item-border);
     background: var(--item-bg);
     font-variant-numeric: tabular-nums;
+    overflow: hidden;
+  }
+
+  .bill-chip span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   
   .bill-chip.paid {
