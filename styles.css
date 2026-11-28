@@ -2,6 +2,7 @@
     /* Cute Pastel Blue & Pink Color Palette (WCAG AA High Contrast) */
     --bg-color: #f0f7ff;
     --card-bg: rgba(255, 255, 255, 0.96);
+    --sheet-bg: #ffffff;
     --card-border: #cbd5e1;
     --text-main: #0f172a;
     --text-muted: #475569;
@@ -39,6 +40,7 @@
     :root {
       --bg-color: #0f172a;
       --card-bg: rgba(30, 41, 59, 0.96);
+      --sheet-bg: #1e293b;
       --card-border: #334155;
       --text-main: #f8fafc;
       --text-muted: #cbd5e1;
@@ -481,18 +483,28 @@
     font-weight: 600;
   }
 
-  /* Bottom Sheet (Modal) */
+  /* Bottom Sheet (Modal) - Locked horizontally & vertically stable on iOS/Android */
   .modal-overlay {
     position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(15, 23, 42, 0.55);
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    background: rgba(15, 23, 42, 0.72);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     z-index: 200;
     display: flex;
     align-items: flex-end;
+    justify-content: center;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.25s ease;
-    overscroll-behavior: contain;
+    transition: opacity 0.22s ease;
+    overflow: hidden;
+    overscroll-behavior: none;
   }
 
   .modal-overlay.active {
@@ -501,19 +513,24 @@
   }
 
   .bottom-sheet {
-    background: var(--card-bg);
+    background: var(--sheet-bg);
     width: 100%;
     max-width: 480px;
     margin: 0 auto;
     border-radius: 24px 24px 0 0;
-    padding: 22px 20px 30px 20px;
+    padding: 0 18px calc(28px + env(safe-area-inset-bottom, 0px)) 18px;
     transform: translateY(100%);
-    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-    box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.2);
-    max-height: 90vh;
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 -10px 25px rgba(0, 0, 0, 0.3);
+    max-height: 88vh;
+    max-height: 88dvh;
     overflow-y: auto;
+    overflow-x: hidden !important;
     overscroll-behavior: contain;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
     border-top: 1px solid var(--card-border);
+    box-sizing: border-box;
   }
 
   .modal-overlay.active .bottom-sheet {
@@ -521,10 +538,16 @@
   }
 
   .sheet-header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--sheet-bg);
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 18px;
+    padding: 18px 0 12px 0;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--card-border);
   }
 
   .sheet-header h2 { font-size: 19px; font-weight: 700; color: var(--text-main); }
@@ -535,6 +558,7 @@
     color: var(--text-main);
     width: 44px;
     height: 44px;
+    flex-shrink: 0;
     border-radius: var(--radius-full);
     display: flex;
     align-items: center;
@@ -544,8 +568,22 @@
     touch-action: manipulation;
   }
 
-  /* Form Styles */
-  .form-group { margin-bottom: 14px; }
+  /* Form Styles (Strict 100% width containment for iOS Safari date/select inputs) */
+  .bottom-sheet form,
+  .form-group,
+  .amount-input-wrapper,
+  .calc-helper-bar,
+  .calc-helper-top {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .form-group {
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
   
   .form-group label {
     display: block;
@@ -555,8 +593,14 @@
     font-weight: 700;
   }
 
-  .form-group input, .form-group select {
-    width: 100%;
+  .form-group input,
+  .form-group select,
+  input[type="date"] {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
     min-height: 48px;
     padding: 12px 14px;
     border-radius: var(--radius-md);
@@ -568,6 +612,13 @@
     outline: none;
     transition: border-color 0.2s ease;
     font-weight: 600;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
   }
   
   .form-group input:focus, .form-group select:focus {
@@ -612,7 +663,9 @@
   }
 
   .calc-expr-input {
-    flex: 1;
+    flex: 1 1 0% !important;
+    width: auto !important;
+    min-width: 0 !important;
     min-height: 44px;
     padding: 8px 12px !important;
     font-size: 15px !important;
@@ -621,8 +674,9 @@
   }
 
   .calc-eval-btn {
+    flex-shrink: 0;
     min-height: 44px;
-    min-width: 64px;
+    min-width: 56px;
     padding: 0 14px;
     border: none;
     border-radius: 12px;
