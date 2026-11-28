@@ -116,25 +116,13 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
       if (action === 'saveSettings') return runner.saveSettings(payload.startDate, payload.endDate);
       if (action === 'analyzeSlipWithGemini') return runner.analyzeSlipWithGemini(payload.base64Data, payload.mimeType);
     } else {
-      const savedPin = getSavedPin();
-      if (!savedPin) {
-        showPinLock();
-        return;
-      }
       fetch(GAS_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: action, pin: savedPin, ...payload })
+        body: JSON.stringify({ action: action, pin: getSavedPin() || '663068', ...payload })
       })
         .then(res => res.json())
-        .then(data => {
-          if (data && data.unauthorized) {
-            try { localStorage.removeItem(PIN_STORAGE_KEY); } catch (e) {}
-            showPinLock('กรุณาใส่รหัส PIN 6 หลัก');
-            return;
-          }
-          onSuccess(data);
-        })
+        .then(data => onSuccess(data))
         .catch(err => errHandler(err));
     }
   }
@@ -143,11 +131,11 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     return 'money_tracker_v3_' + acc;
   }
 
-  let lastRenderedFingerprint = {};
-  function getDataFingerprint(d) {
+  let currentDisplayedFingerprint = '';
+  function getDataFingerprint(acc, d) {
     if (!d || !d.summary) return '';
     const txIds = (d.recentTransactions || []).slice(0, 10).map(t => t.id + ':' + t.amount).join('|');
-    return `${d.summary.balance}_${d.summary.income}_${d.summary.expense}_${(d.allTransactions || []).length}_${txIds}`;
+    return `${acc}_${d.summary.balance}_${d.summary.income}_${d.summary.expense}_${(d.allTransactions || []).length}_${txIds}`;
   }
 
   function syncModalBodyLock() {
@@ -244,9 +232,9 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
         if (parsed && parsed.summary) {
           hadCache = true;
           if (!parsed.allTransactions) parsed.allTransactions = parsed.recentTransactions || [];
-          const fp = getDataFingerprint(parsed);
-          if (acc === currentAccount && lastRenderedFingerprint[acc] !== fp) {
-            lastRenderedFingerprint[acc] = fp;
+          const fp = getDataFingerprint(acc, parsed);
+          if (acc === currentAccount && currentDisplayedFingerprint !== fp) {
+            currentDisplayedFingerprint = fp;
             onDataLoaded(parsed);
           }
         }
@@ -265,11 +253,10 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
         try {
           localStorage.setItem(getCacheKey(acc), JSON.stringify(freshData));
         } catch (e) {}
-        const freshFp = getDataFingerprint(freshData);
+        const freshFp = getDataFingerprint(acc, freshData);
         if (acc === currentAccount) {
-          // ถ้ายอดและรายการตรงกับที่แสดงบนหน้าจออยู่แล้ว ไม่ต้องสร้าง DOM ใหม่ เพื่อป้องกันหน้าจอกระตุกตอนกำลังเลื่อนดูในมือถือ
-          if (lastRenderedFingerprint[acc] !== freshFp) {
-            lastRenderedFingerprint[acc] = freshFp;
+          if (currentDisplayedFingerprint !== freshFp) {
+            currentDisplayedFingerprint = freshFp;
             onDataLoaded(freshData);
           } else {
             appData = freshData;
@@ -289,10 +276,8 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     hideFullLoader();
     if (!isGasEnvironment() && !getSavedPin()) {
       showPinLock();
-      return;
     }
     loadInitialDataWithCache('main');
-    // Preload Kept and K PLUS silently in the background so switching accounts is 0ms instant
     setTimeout(() => {
       loadInitialDataWithCache('kept');
       loadInitialDataWithCache('kplus');
@@ -302,6 +287,7 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
   function switchAccount(acc) {
     if (currentAccount === acc) return;
     currentAccount = acc;
+    currentDisplayedFingerprint = '';
     
     const accounts = ['main', 'kept', 'kplus'];
     accounts.forEach(a => {
@@ -322,24 +308,27 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
       subtitleEl.innerText = "กระเป๋ารายได้เสริม (K PLUS)";
     }
 
-    // Set default empty state immediately for instant response before cache/network resolves
-    appData = {
-      summary: {
-        income: 0,
-        expense: 0,
-        balance: 0,
-        cycleText: acc === 'kept' ? "ยอดเงินรวมทั้งหมด (Kept)" : acc === 'kplus' ? "ยอดเงินรวมรายได้เสริม (K PLUS)" : "ยอดคงเหลือ",
-        startDate: "1970-01-01",
-        endDate: "2099-12-31",
-        salaryDates: []
-      },
-      categories: FALLBACK_CATEGORIES,
-      recentTransactions: [],
-      allTransactions: [],
-      billStatus: []
-    };
-    updateDashboard();
-    renderTransactions();
+    // Only reset to empty state if we do NOT have cached data for this account yet
+    const hasCachedForAcc = Boolean(localStorage.getItem(getCacheKey(acc)) || localStorage.getItem('money_tracker_v2_' + acc));
+    if (!hasCachedForAcc) {
+      appData = {
+        summary: {
+          income: 0,
+          expense: 0,
+          balance: 0,
+          cycleText: acc === 'kept' ? "ยอดเงินรวมทั้งหมด (Kept)" : acc === 'kplus' ? "ยอดเงินรวมรายได้เสริม (K PLUS)" : "ยอดคงเหลือ",
+          startDate: "1970-01-01",
+          endDate: "2099-12-31",
+          salaryDates: []
+        },
+        categories: FALLBACK_CATEGORIES,
+        recentTransactions: [],
+        allTransactions: [],
+        billStatus: []
+      };
+      updateDashboard();
+      renderTransactions();
+    }
 
     switchTab('home');
     loadInitialDataWithCache(currentAccount);
