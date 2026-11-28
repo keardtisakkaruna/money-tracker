@@ -233,16 +233,12 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     });
 
     const subtitleEl = document.getElementById('account-subtitle');
-    const badgeIconEl = document.getElementById('account-badge-icon');
     if (acc === 'main') {
       subtitleEl.innerText = "จัดการการเงินบัญชีหลักของคุณ";
-      badgeIconEl.innerHTML = '<i class="fa-solid fa-wallet" aria-hidden="true"></i>';
     } else if (acc === 'kept') {
       subtitleEl.innerText = "กระปุกออมเงินสะสม (Kept)";
-      badgeIconEl.innerHTML = '<i class="fa-solid fa-piggy-bank" aria-hidden="true"></i>';
     } else if (acc === 'kplus') {
       subtitleEl.innerText = "กระเป๋ารายได้เสริม (K PLUS)";
-      badgeIconEl.innerHTML = '<i class="fa-solid fa-building-columns" aria-hidden="true"></i>';
     }
 
     // Set default empty state immediately for instant response before cache/network resolves
