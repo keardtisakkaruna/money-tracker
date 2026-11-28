@@ -66,6 +66,18 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     return 'money_tracker_v3_' + acc;
   }
 
+  let lastRenderedFingerprint = {};
+  function getDataFingerprint(d) {
+    if (!d || !d.summary) return '';
+    const txIds = (d.recentTransactions || []).slice(0, 10).map(t => t.id + ':' + t.amount).join('|');
+    return `${d.summary.balance}_${d.summary.income}_${d.summary.expense}_${(d.allTransactions || []).length}_${txIds}`;
+  }
+
+  function syncModalBodyLock() {
+    const anyActive = Boolean(document.querySelector('.modal-overlay.active'));
+    document.body.classList.toggle('modal-open', anyActive);
+  }
+
   // Recomputes summary, recentTransactions, and billStatus locally in 0ms from allTransactions
   function recomputeLocalAppData() {
     const allTx = appData.allTransactions || appData.recentTransactions || [];
@@ -155,7 +167,9 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
         if (parsed && parsed.summary) {
           hadCache = true;
           if (!parsed.allTransactions) parsed.allTransactions = parsed.recentTransactions || [];
-          if (acc === currentAccount) {
+          const fp = getDataFingerprint(parsed);
+          if (acc === currentAccount && lastRenderedFingerprint[acc] !== fp) {
+            lastRenderedFingerprint[acc] = fp;
             onDataLoaded(parsed);
           }
         }
@@ -163,7 +177,6 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     } catch (e) {}
 
     if (!hadCache && acc === currentAccount) {
-      // Hide loader quickly if it takes too long, or show empty state while fetching
       hideFullLoader();
     }
 
@@ -175,8 +188,15 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
         try {
           localStorage.setItem(getCacheKey(acc), JSON.stringify(freshData));
         } catch (e) {}
+        const freshFp = getDataFingerprint(freshData);
         if (acc === currentAccount) {
-          onDataLoaded(freshData);
+          // ถ้ายอดและรายการตรงกับที่แสดงบนหน้าจออยู่แล้ว ไม่ต้องสร้าง DOM ใหม่ เพื่อป้องกันหน้าจอกระตุกตอนกำลังเลื่อนดูในมือถือ
+          if (lastRenderedFingerprint[acc] !== freshFp) {
+            lastRenderedFingerprint[acc] = freshFp;
+            onDataLoaded(freshData);
+          } else {
+            appData = freshData;
+          }
         }
       } else if (acc === currentAccount) {
         hideFullLoader();
@@ -312,7 +332,7 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
         const icon = bill.paid ? '<i class="fa-solid fa-circle-check" aria-hidden="true"></i>' : '<i class="fa-regular fa-circle" aria-hidden="true"></i>';
         const amountText = bill.paid ? ` (${formatMoneyValue(bill.amount)})` : '';
         
-        chip.innerHTML = `${icon} ${bill.name}${amountText}`;
+        chip.innerHTML = `${icon} <span>${bill.name}${amountText}</span>`;
         billListEl.appendChild(chip);
       });
     } else {
@@ -334,15 +354,18 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     }
     
     chartCard.style.display = 'block';
-    const ctx = document.getElementById('expenseChart').getContext('2d');
-    
-    if (expenseChart) {
-      expenseChart.destroy();
-    }
-    
     const bgColors = ['#ffb3c6', '#60a5fa', '#fbcfe8', '#bae6fd', '#fb7185', '#38bdf8', '#f472b6'];
     const cardBgColor = getComputedStyle(document.documentElement).getPropertyValue('--card-bg').trim();
 
+    if (expenseChart) {
+      expenseChart.data.labels = labels;
+      expenseChart.data.datasets[0].data = data;
+      expenseChart.data.datasets[0].borderColor = cardBgColor;
+      expenseChart.update('none');
+      return;
+    }
+    
+    const ctx = document.getElementById('expenseChart').getContext('2d');
     expenseChart = new Chart(ctx, {
       type: 'doughnut',
       data: {
@@ -357,6 +380,7 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: false,
         plugins: {
           legend: { display: false }
         }
@@ -490,11 +514,13 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     document.getElementById('adjust-submit-btn').disabled = true;
     populateSelectWithCategories(document.getElementById('adjust-category'), appData.categories.expense, 'กิน');
     document.getElementById('adjust-modal').classList.add('active');
+    syncModalBodyLock();
     setTimeout(() => document.getElementById('actual-balance-input').focus(), 150);
   }
 
   function closeAdjustModal() {
     document.getElementById('adjust-modal').classList.remove('active');
+    syncModalBodyLock();
   }
 
   function populateSelectWithCategories(selectEl, cats, preferredValue) {
@@ -653,10 +679,12 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     );
     
     document.getElementById('form-modal').classList.add('active');
+    syncModalBodyLock();
   }
 
   function closeForm() {
     document.getElementById('form-modal').classList.remove('active');
+    syncModalBodyLock();
   }
 
   // Settings
@@ -706,10 +734,18 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     const file = event.target.files[0];
     if (!file) return;
 
-    showFullLoader("กำลังบีบอัดภาพและให้ AI วิเคราะห์...");
+    // เปิดฟอร์มรอทันทีแบบ 0 วินาที ไม่ต้องค้างหน้าจอขาว
+    showForm('expense');
+    const aiStatusEl = document.getElementById('ai-status');
+    aiStatusEl.classList.remove('hidden');
+    aiStatusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> AI กำลังอ่านยอดเงินจากสลิป (ประมาณ 1-2 วินาที)...';
 
-    compressImage(file, 800, (base64Data) => {
-      callBackend('analyzeSlipWithGemini', { base64Data: base64Data, mimeType: "image/jpeg" }, onAiSuccess, onError);
+    // บีบอัดภาพขนาดกะทัดรัด (520px, 0.55) เพื่อให้ส่งข้อมูลเร็วขึ้น 3 เท่า
+    compressImage(file, 520, (base64Data) => {
+      callBackend('analyzeSlipWithGemini', { base64Data: base64Data, mimeType: "image/jpeg" }, onAiSuccess, (err) => {
+        aiStatusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> อ่านสลิปไม่สำเร็จ กรุณากรอกยอดเงินด้านบน';
+        onError(err);
+      });
     });
     
     event.target.value = '';
@@ -737,7 +773,7 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, width, height);
         
-        callback(canvas.toDataURL('image/jpeg', 0.6));
+        callback(canvas.toDataURL('image/jpeg', 0.55));
       };
       img.src = e.target.result;
     };
@@ -746,6 +782,7 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
 
   function onAiSuccess(response) {
     hideFullLoader();
+    const aiStatusEl = document.getElementById('ai-status');
     if (response && response.success) {
       const data = response.data;
       const type = data.type === 'รายรับ' ? 'income' : 'expense';
@@ -774,9 +811,12 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
         catSelect.value = data.category;
       }
       
-      document.getElementById('ai-status').classList.remove('hidden');
+      aiStatusEl.classList.remove('hidden');
+      aiStatusEl.innerHTML = '<i class="fa-solid fa-circle-check" aria-hidden="true"></i> ข้อมูลนี้ถูกดึงโดย AI จากสลิปเรียบร้อย';
       showToast("ดึงข้อมูลจากสลิปสำเร็จ");
     } else {
+      aiStatusEl.classList.remove('hidden');
+      aiStatusEl.innerHTML = '<i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> AI อ่านสลิปไม่สำเร็จ กรุณากรอกยอดเงินเอง';
       showToast("AI วิเคราะห์ไม่สำเร็จ: " + (response ? response.message : ""));
     }
   }
@@ -1230,4 +1270,5 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
 
   function closeCategoryDetails() {
     document.getElementById('category-detail-modal').classList.remove('active');
+    syncModalBodyLock();
   }
