@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Money Tracker - ระบบบันทึกรายรับรายจ่าย</title>
+  <title>รายรับรายจ่าย - Money Tracker</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="รายรับรายจ่าย">
+  <meta name="theme-color" content="#f0f7ff">
+  <link rel="apple-touch-icon" sizes="180x180" href="https://keardtisakkaruna.github.io/money-tracker/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="180x180" href="https://keardtisakkaruna.github.io/money-tracker/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
   <link href="https://fonts.googleapis.com/css2?family=Mali:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
@@ -1012,6 +1019,7 @@
 
 
 
+
 </head>
 <body>
 
@@ -1049,8 +1057,8 @@
             <button type="button" class="settings-btn close-btn" onclick="showSettings()" aria-label="ตั้งค่ารอบบิล" style="display: none;">
               <i class="fa-solid fa-gear" aria-hidden="true"></i>
             </button>
-            <div class="profile-pic" id="account-badge-icon" aria-hidden="true">
-              <i class="fa-solid fa-wallet" aria-hidden="true"></i>
+            <div class="profile-pic" id="account-badge-icon" style="overflow: hidden; padding: 0;">
+              <img src="https://keardtisakkaruna.github.io/money-tracker/avatar.png" alt="โปรไฟล์" width="48" height="48" style="width: 100%; height: 100%; object-fit: cover; display: block;">
             </div>
           </div>
         </div>
@@ -1624,16 +1632,12 @@
     });
 
     const subtitleEl = document.getElementById('account-subtitle');
-    const badgeIconEl = document.getElementById('account-badge-icon');
     if (acc === 'main') {
       subtitleEl.innerText = "จัดการการเงินบัญชีหลักของคุณ";
-      badgeIconEl.innerHTML = '<i class="fa-solid fa-wallet" aria-hidden="true"></i>';
     } else if (acc === 'kept') {
       subtitleEl.innerText = "กระปุกออมเงินสะสม (Kept)";
-      badgeIconEl.innerHTML = '<i class="fa-solid fa-piggy-bank" aria-hidden="true"></i>';
     } else if (acc === 'kplus') {
       subtitleEl.innerText = "กระเป๋ารายได้เสริม (K PLUS)";
-      badgeIconEl.innerHTML = '<i class="fa-solid fa-building-columns" aria-hidden="true"></i>';
     }
 
     // Set default empty state immediately for instant response before cache/network resolves
@@ -2671,6 +2675,7 @@
   }
 
 </script>
+
 
 
 
