@@ -6,7 +6,7 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     expense: [
       {
         group: "ค่าใช้จ่ายหลัก (รายเดือน)",
-        items: ["ค่าไฟบ้าน", "ค่าไฟห้อง", "ค่าบัตร KTC", "ค่าบัตร T1", "ค่าผ่อน I phone", "ค่าโทรศัพท์เรา", "ค่าโทรศัพท์พ่อ", "ค่าโทรศัพท์เเม่", "ค่าประกันเรา", "ค่าเน็ต 3BB", "shopee pay", "ค่าข้าวกลางวัน", "ค่า google Ultra", "ค่าเก็บออม Kept"]
+        items: ["ค่าไฟบ้าน", "ค่าไฟห้อง", "ค่าบัตร KTC", "ค่าผ่อน I phone", "ค่าโทรศัพท์เรา", "ค่าโทรศัพท์พ่อ", "ค่าโทรศัพท์เเม่", "ค่าประกันเรา", "ค่าเน็ต 3BB", "shopee pay", "ค่าข้าวกลางวัน", "ค่า google Ultra", "ค่าเก็บออม Kept"]
       },
       {
         group: "ค่าใช้จ่ายเพิ่มเติม (จิปาถะ)",
@@ -400,14 +400,17 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     billListEl.innerHTML = '';
     
     if (appData.billStatus && appData.billStatus.length > 0) {
-      const sortedBills = [...appData.billStatus].sort((a, b) => (a.paid === b.paid) ? 0 : a.paid ? 1 : -1);
+      const sortedBills = appData.billStatus
+        .filter(b => b.name !== 'ค่าบัตร T1')
+        .sort((a, b) => (a.paid === b.paid) ? 0 : a.paid ? 1 : -1);
       
       sortedBills.forEach(bill => {
         const chip = document.createElement('div');
         chip.className = `bill-chip ${bill.paid ? 'paid' : 'unpaid'}`;
         
         const icon = bill.paid ? '<i class="fa-solid fa-circle-check" aria-hidden="true"></i>' : '<i class="fa-regular fa-circle" aria-hidden="true"></i>';
-        const amountText = bill.paid ? ` (${formatMoneyValue(bill.amount)})` : '';
+        const compactAmt = '฿' + (parseFloat(bill.amount) || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        const amountText = bill.paid ? ` (${compactAmt})` : '';
         
         chip.innerHTML = `${icon} <span>${bill.name}${amountText}</span>`;
         billListEl.appendChild(chip);
