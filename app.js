@@ -513,7 +513,10 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
     document.getElementById('adjust-diff-result').style.display = 'none';
     document.getElementById('adjust-submit-btn').disabled = true;
     populateSelectWithCategories(document.getElementById('adjust-category'), appData.categories.expense, 'กิน');
-    document.getElementById('adjust-modal').classList.add('active');
+    const modalEl = document.getElementById('adjust-modal');
+    modalEl.classList.add('active');
+    const sheetEl = modalEl.querySelector('.bottom-sheet');
+    if (sheetEl) { sheetEl.scrollTop = 0; sheetEl.scrollLeft = 0; }
     syncModalBodyLock();
     setTimeout(() => document.getElementById('actual-balance-input').focus(), 150);
   }
@@ -678,7 +681,10 @@ const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwFfGfF-diWc8gEZ9Z_
       preferredCat
     );
     
-    document.getElementById('form-modal').classList.add('active');
+    const modalEl = document.getElementById('form-modal');
+    modalEl.classList.add('active');
+    const sheetEl = modalEl.querySelector('.bottom-sheet');
+    if (sheetEl) { sheetEl.scrollTop = 0; sheetEl.scrollLeft = 0; }
     syncModalBodyLock();
   }
 
